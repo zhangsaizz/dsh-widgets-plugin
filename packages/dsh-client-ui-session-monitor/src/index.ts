@@ -40,7 +40,7 @@ import type { InboxStore, NotifyKind } from './desktop-notifications.ts'
 // desktop widget page (see ./widget-page.html for the full doc comment).
 import pageHtml from './widget-page.html'
 import { readJsonBody, requestHeader, responseHtml, responseJson, SETTINGS_REVISION_HEADER } from './http.ts'
-import { rejectRouteRequest } from './route-trust.ts'
+import { routeAuth } from './route-trust.ts'
 
 /** One remembered `turn/end` fact for a session. */
 export interface TurnEndRecord {
@@ -711,22 +711,17 @@ export function apply(ctx: Context, config: Config): void {
       }
 
       /**
-       * Register one raw `webServer` route behind the connection-aware gate:
-       * loopback callers (the local shell, the standalone desktop widget page
-       * and dev probes) keep today's behaviour, while any remote authority —
-       * a LAN/`--trusted-host`/reverse-proxy deployment of the Web app — must
-       * present the browser session that the harness's own `/api` route
-       * requires. Without this, a public deployment exposes monitor telemetry
-       * and the notification inbox through the forwarded `/_dsh/*` paths.
+       * Register one raw `webServer` route with the shared admission policy:
+       * the WebServer admits loopback callers (the local shell, the standalone
+       * desktop widget page and dev probes) anonymously, while any remote
+       * authority — a LAN/`--trusted-host`/reverse-proxy deployment of the
+       * Web app — must present the browser session that the harness's own
+       * `/api` route requires. Without this, a public deployment exposes
+       * monitor telemetry and the notification inbox through the forwarded
+       * `/_dsh/*` paths.
        */
       const guardedRoute = (route: WebRoute): (() => void) =>
-        webCtx.webServer.register({
-          ...route,
-          handler: (req, res) => {
-            if (rejectRouteRequest(webCtx, req, res)) return
-            return route.handler(req, res)
-          },
-        })
+        webCtx.webServer.register({ ...route, auth: routeAuth })
 
       const disposers = [
         guardedRoute({

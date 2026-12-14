@@ -36,10 +36,14 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-// Type-only: pulls the `useSessions` / `useSessionStatus` standard-prop merge
-// from ui-session (`useSessionPendingInteraction` was replaced by the unified
-// status snapshot in 0.1.7).
+// Type-only: pulls the `useSessions` standard-prop merge from ui-session
+// (`useSessionPendingInteraction` was replaced by the unified status snapshot
+// in 0.1.7).
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+// Type-only: 0.3.0 moved the unified status hook out of ui-session into the
+// dedicated ui-session-status plugin — its `/client` face is what merges
+// `useSessionStatus` into GlobalStandardProps.
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { currentSessionId } from './session-selection.ts'
 import type { CardContainerAvailability } from './container-dock.ts'
 import { jobWatchTargets, useWatchedJobRows } from './jobs-bridge.ts'
@@ -130,9 +134,14 @@ function goalProjectionOf(row: SessionSummary): GoalProjectionLoose | null | und
   return goal as GoalProjectionLoose
 }
 
-/** Read one row's 0.2.1 `workingDirectory` projection (a plain absolute path or
- *  null). Same loose-shape convention as the goal projection. */
+/** Read one row's working directory. 0.3.0 promotes it to a first-class row
+ *  field (`SessionSummary.cwd`, the same value behind `displayTitle`'s project
+ *  basename fallback) and no longer guarantees the `workingDirectory` projection
+ *  in a row's summary values, so prefer the row field and keep the projection as
+ *  a lower-version fallback. Same loose-shape convention as the goal projection. */
 function workingDirectoryOf(row: SessionSummary): string | undefined {
+  const direct = (row as { cwd?: unknown }).cwd
+  if (typeof direct === 'string' && direct.length > 0) return direct
   const value = (row.projectionValues as { workingDirectory?: unknown } | undefined)?.workingDirectory
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }

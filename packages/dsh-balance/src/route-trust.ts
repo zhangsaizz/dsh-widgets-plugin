@@ -1,23 +1,29 @@
 /**
- * Authentication gate for this plugin's raw `/_dsh/*` Host routes.
+ * Admission policy for this plugin's raw `/_dsh/*` Host routes.
  *
- * The harness fences `/api`, the app index and `/connect` with browser
- * authentication, but a plugin registers raw `webServer` routes that the fence
- * never sees. Harness 0.2.1 makes public deployments (reverse proxy, TLS,
- * `--trusted-host` / `--public-url`) first-class, so a forwarded `/_dsh/...`
- * request would otherwise hand monitor telemetry, the notification inbox or the
- * balance settings document to anyone who can reach the proxy.
+ * Harness 0.2.1 fenced `/api`, the app index and `/connect` with browser
+ * authentication, but a plugin's own `webServer` routes were outside that
+ * fence; this module used to close the gap from inside each handler by calling
+ * `ctx.connection.requestRejection()` for every non-loopback authority.
  *
- * The split: a loopback authority keeps today's behaviour — that is the local
- * shell, the standalone desktop widget page (`tauri://localhost` → 127.0.0.1,
- * which has no browser session cookie) and development probes. Every other
- * request authority is handed to Connection's own trust + browser-cookie check
- * (`ctx.connection.requestRejection`), the same gate its `/api` route uses.
- * A loopback request that carries a reverse-proxy forwarding marker is NOT
- * trusted implicitly: a proxy that rewrites `Host` to the loopback authority
- * still adds `X-Forwarded-*` (or `Forwarded`), and such traffic must present
- * the browser session exactly like the proxied `/api` route. Compositions
- * without Connection (headless) keep the route ungated.
+ * Harness 0.3.0 moved admission into the WebServer itself: every
+ * registration carries `auth` (a fixed policy or a synchronous selector) and
+ * the default is `required`, so the server admits the request — or answers 401
+ * — before the handler runs. `requestRejection()` is gone, and a handler-side
+ * gate would now be dead code at best and a TypeError at worst.
+ *
+ * The split this module expresses is unchanged: a loopback authority without a
+ * reverse-proxy forwarding marker keeps the "same machine, no browser session"
+ * behaviour — the local shell, the standalone desktop widget page
+ * (`tauri://localhost` → 127.0.0.1, which has no browser session cookie) and
+ * development probes. Every other authority is declared `required`: a LAN /
+ * `--trusted-host` / reverse-proxy deployment must present the browser session
+ * that the harness's own `/api` route demands. A proxy that rewrites `Host` to
+ * the loopback authority is not trusted implicitly: it still adds
+ * `X-Forwarded-*` (or `Forwarded`), so those markers force `required`.
+ *
+ * The harness applies its Host/Origin fence to `anonymous` routes as well, so
+ * an unfamiliar authority is refused (403) even on the loopback policy.
  *
  * Keep this file byte-identical in every package that publishes a raw
  * `/_dsh/*` route; `scripts/build.mjs` asserts the copies stay in sync.
@@ -25,14 +31,16 @@
  * @module route-trust
  */
 
-import type { Context } from '@deepseek-ai/cordis'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+/** Request headers as the harness hands them to a policy selector. */
+type RouteHeaders = Headers | Readonly<Record<string, string | readonly string[] | undefined>>
 
-/** The slice of `ctx.connection` this gate reads. */
-interface ConnectionTrust {
-  /** Connection's Host/Origin fence plus browser-cookie authentication. */
-  requestRejection(request: { headers: IncomingMessage['headers'] }): 401 | 403 | undefined
+/** The slice of a `WebAuthRequest` this policy reads. */
+export interface RouteAdmissionRequest {
+  readonly headers: RouteHeaders
 }
+
+/** What this module decides: public loopback access, or the browser session. */
+export type RouteAuthPolicy = 'anonymous' | 'required'
 
 /** Authorities that mean "same machine, no browser session": any port. */
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '::1'])
@@ -45,6 +53,14 @@ const FORWARDING_HEADERS = [
   'x-forwarded-proto',
   'x-real-ip',
 ] as const
+
+/** One header value, accepting both Fetch `Headers` and Node's header record. */
+function headerValue(headers: RouteHeaders, name: string): string | undefined {
+  if (headers instanceof Headers) return headers.get(name) ?? undefined
+  const value = headers[name]
+  if (value === undefined) return undefined
+  return typeof value === 'string' ? value : value.join(', ')
+}
 
 /** Hostname of a request `Host` header, or undefined when it is not a valid authority. */
 export function requestHostname(host: string | undefined): string | undefined {
@@ -66,31 +82,20 @@ export function isLoopbackHost(host: string | undefined): boolean {
 }
 
 /** Whether the request was forwarded by a reverse proxy (loopback Host can lie). */
-function hasForwardingMarker(headers: IncomingMessage['headers']): boolean {
+function hasForwardingMarker(headers: RouteHeaders): boolean {
   for (const name of FORWARDING_HEADERS) {
-    const value = headers[name]
-    if (value === undefined) continue
-    if (Array.isArray(value) ? value.length > 0 : value.length > 0) return true
+    const value = headerValue(headers, name)
+    if (value !== undefined && value.length > 0) return true
   }
   return false
 }
 
-/** Rejection status for one route request, or undefined when it may proceed. */
-export function routeRejection(ctx: Context, req: IncomingMessage): 401 | 403 | undefined {
-  const connection = ctx.get('connection') as ConnectionTrust | undefined
-  if (connection === undefined) return undefined
-  // Loopback + no proxy markers = the local shell / desktop widget page / a dev
-  // probe: those cannot carry a browser session and must keep working. Proxied
-  // traffic goes through the same cookie fence as the harness's `/api` routes.
-  if (isLoopbackHost(req.headers.host) && !hasForwardingMarker(req.headers)) return undefined
-  return connection.requestRejection({ headers: req.headers })
-}
-
-/** Reject a route request that fails the gate. Returns true when the response is owned. */
-export function rejectRouteRequest(ctx: Context, req: IncomingMessage, res: ServerResponse): boolean {
-  const rejection = routeRejection(ctx, req)
-  if (rejection === undefined) return false
-  res.writeHead(rejection, { 'Content-Type': 'text/plain; charset=utf-8' })
-  res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
-  return true
+/**
+ * Admission policy for one route request: `anonymous` for the local shell,
+ * `required` for any other authority or a forwarded request.
+ */
+export function routeAuth(request: RouteAdmissionRequest): RouteAuthPolicy {
+  return isLoopbackHost(headerValue(request.headers, 'host')) && !hasForwardingMarker(request.headers)
+    ? 'anonymous'
+    : 'required'
 }

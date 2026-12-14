@@ -156,7 +156,8 @@ pnpm install:profile web
 清单确认 `dependencies` 与 `dsh.profile.bundles` 两层都写上了——**两层缺一都不挂载**。
 参数写成路径而不是 profile 名时会直接报错，并提示可安装的是哪个目录；非法/保留的 profile 名
 （含分隔符、`.`、`..`、`node_modules`、Windows 上含 `%…%` 的写法）也会被拦下。脚本另外做三件
-事：校验 CLI 版本 ≥ `0.2.0-rc.2`（旧壳的种子模块表加载不了本仓库的浏览器半）、link 模式下检查
+事：校验 CLI 版本 ≥ `0.3.0-rc.1`（0.3.0 的壳是 React 19、且 `WebRoute.auth` 默认 `required`，
+旧壳渲染不了本仓库的浏览器半、也认不出路由级 `auth: routeAuth`）、link 模式下检查
 `lib/` 产物是否缺失或比源码旧（`lib/` 是 gitignore 的，缺了先 `pnpm build`）、目标 profile
 不存在时明确告知「将新建」并列出相近的名字（防拼错）。常用选项：
 

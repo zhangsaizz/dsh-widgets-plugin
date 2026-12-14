@@ -28,7 +28,10 @@
  *
  * Cold rows (persisted but not attached) come from `sessionPersistence` when
  * present — the same source the official `session.list` RPC merges. Their
- * recency/blank come from the projection cache (`sessionProjectionCache`),
+ * recency/blank come from the persisted projection cache through the decoded
+ * read face `sessionProjections.getProjectionsFromCache(header,
+ * ['sessionListMetadata'])` (0.3.0 removed the raw
+ * `sessionProjectionCache.cachedSnapshot`, whose rows are no longer decoded),
  * and title / last-activity from a per-session `readFrom` probe cached with a
  * TTL so a 2s poll does not re-read every artifact. A missing persistence
  * service simply yields attached-only rows.
@@ -164,6 +167,8 @@ interface LooseHeader {
   readonly formatStatus?: 'current' | 'migration-required'
   /** Physical artifact bytes, attached by {@link looseMeta} (0.2.1 jsonl listing). */
   readonly sizeBytes?: number
+  /** 0.3.0 backend-resolved artifact location, attached by {@link looseMeta}. */
+  readonly location?: { readonly kind?: string; readonly path?: string }
 }
 
 /** Loose view of one 0.2.1 persistence listing entry (`SessionPersistenceSnapshot`). */
@@ -171,6 +176,7 @@ interface LooseSnapshot {
   readonly header: LooseHeader
   readonly formatStatus?: 'current' | 'migration-required'
   readonly sizeBytes?: number
+  readonly location?: { readonly kind?: string; readonly path?: string }
 }
 
 /**
@@ -190,6 +196,7 @@ function looseMeta(entry: LooseHeader | LooseSnapshot): LooseHeader {
     ...entry.header,
     ...(entry.formatStatus === undefined ? {} : { formatStatus: entry.formatStatus }),
     ...(entry.sizeBytes === undefined ? {} : { sizeBytes: entry.sizeBytes }),
+    ...(entry.location === undefined ? {} : { location: entry.location }),
   }
 }
 
@@ -208,6 +215,23 @@ interface LoosePersistence {
   open?(id: string, access: 'read'): Promise<LooseSessionHandle>
   /** Physical per-session artifact (pre-0.2.1 JSONL backends); absent in 0.2.1. */
   locate?(meta: LooseHeader): { kind?: string; path?: string } | undefined
+}
+
+/**
+ * Loose view of `ctx.sessionProjections` (dsh-session-projection), reduced to
+ * the zero-I/O cached read face.
+ *
+ * 0.3.0 deleted `sessionProjectionCache.cachedSnapshot()` — the cache now
+ * serves undecoded checkpoint rows (`checkpointRowsForHeader`) and the decode
+ * step moved behind `sessionData`. The registry's `getProjectionsFromCache`
+ * is that decoded replacement: it runs each unit's `view` on the stored state
+ * and answers `undefined` when no stored state is usable.
+ */
+interface LooseProjections {
+  getProjectionsFromCache(
+    header: LooseHeader,
+    keys?: readonly string[],
+  ): { readonly values?: Record<string, unknown> } | undefined
 }
 
 /** Loose view of `ctx.workspaceRegistry` (dsh-workspace). */
@@ -436,9 +460,10 @@ async function readColdEvents(persistence: LoosePersistence, id: string): Promis
 async function coldBlankEligible(persistence: LoosePersistence, meta: LooseHeader): Promise<boolean> {
   try {
     // 0.2.1 listings carry the artifact size directly; prefer it and fall back
-    // to locating the physical file on backends that still expose `locate`.
+    // to the backend-resolved path (0.3.0 `location`) or `locate` (older
+    // backends) and stat the physical file.
     if (typeof meta.sizeBytes === 'number') return meta.sizeBytes <= COLD_BLANK_PROBE_MAX_BYTES
-    const located = persistence.locate?.(meta)
+    const located = persistence.locate?.(meta) ?? meta.location
     if (!located || typeof located.path !== 'string' || located.path.length === 0) return false
     const info = await stat(located.path)
     return info.size <= COLD_BLANK_PROBE_MAX_BYTES
@@ -481,7 +506,9 @@ async function probeColdSession(
       blank,
       updatedAt,
       lastActive,
-      ...(meta.origin === undefined ? {} : { origin: meta.origin }),
+      // 0.3.0 widened `SessionOrigin` to 'subagent' | 'side' | 'rewind'; the
+      // row only carries the subagent badge, so other origins are dropped.
+      ...(meta.origin === 'subagent' ? { origin: 'subagent' as const } : {}),
       ...(meta.parentSession === undefined ? {} : { parentSessionId: meta.parentSession }),
       ...(effectiveCwd === undefined ? {} : { cwd: effectiveCwd }),
       ...(meta.formatStatus === undefined ? {} : { formatStatus: meta.formatStatus }),
@@ -528,9 +555,7 @@ async function mergeColdSessions(
   }
   coldListAt = now
 
-  const projectionCache = ctx.get('sessionProjectionCache') as
-    | { cachedSnapshot(meta: LooseHeader): { values?: Record<string, unknown> } | undefined }
-    | undefined
+  const projections = ctx.get('sessionProjections') as unknown as LooseProjections | undefined
 
   let metas: LooseHeader[]
   try {
@@ -559,7 +584,8 @@ async function mergeColdSessions(
     }
     // First fill only — and only within the probe budget / time cap.
     if (probed >= COLD_PROBE_BUDGET || Date.now() - cycleStart > COLD_PROBE_TIME_BUDGET_MS) continue
-    const metadata = projectionCache?.cachedSnapshot(meta)?.values?.sessionListMetadata as
+    const metadata = projections?.getProjectionsFromCache(meta, ['sessionListMetadata'])?.values
+      ?.sessionListMetadata as
       | { blank?: boolean; lastPromptAt?: number }
       | undefined
     const row = await probeColdSession(persistence, meta, metadata)
@@ -619,7 +645,7 @@ export async function buildDesktopSnapshot(ctx: Context): Promise<DesktopSnapsho
       blank: info?.blank ?? true,
       updatedAt: info?.updatedAt ?? header.createdAt,
       lastActive: info?.lastActive ?? header.createdAt,
-      ...(header.origin === undefined ? {} : { origin: header.origin }),
+      ...(header.origin === 'subagent' ? { origin: 'subagent' as const } : {}),
       ...(header.parentSession === undefined ? {} : { parentSessionId: header.parentSession }),
       ...(info?.pending === true ? { pending: 'approval' as const } : {}),
       ...(info?.goal === undefined ? {} : { goal: info.goal }),

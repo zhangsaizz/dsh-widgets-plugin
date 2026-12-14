@@ -19,10 +19,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-// Type-only: pulls the `useSessions` / `useSessionStatus` standard-prop merge
-// from ui-session (`useSessionPendingInteraction` was replaced by the unified
-// status snapshot in 0.1.7).
+// Type-only: pulls the `useSessions` standard-prop merge from ui-session
+// (`useSessionPendingInteraction` was replaced by the unified status snapshot
+// in 0.1.7).
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+// Type-only: 0.3.0 moved the unified status hook out of ui-session into the
+// dedicated ui-session-status plugin — its `/client` face is what merges
+// `useSessionStatus` into GlobalStandardProps.
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 // Type-only: pulls the `widgets.card` SlotMap merge and the `card-container`
 // LocaleNamespaceMap merge the card types below depend on.
 import type {} from '@dsh-plugins/client-ui-card-container/client'

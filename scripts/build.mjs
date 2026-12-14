@@ -304,10 +304,10 @@ for (const entry of CLIENT_PACKAGES) {
 }
 
 // Route-trust copies: the two packages that publish raw `/_dsh/*` routes each
-// carry the same connection-aware authentication gate (same publishing
-// rationale as above, Host halves cannot import each other). Keep the files
-// byte-identical — a copy edited alone would gate one plugin's routes on
-// different rules than the other.
+// carry the same admission policy selector (same publishing rationale as
+// above, Host halves cannot import each other). Keep the files byte-identical
+// — a copy edited alone would admit one plugin's routes on different rules
+// than the other.
 {
   const copies = [
     'packages/dsh-balance',
@@ -321,5 +321,5 @@ for (const entry of CLIENT_PACKAGES) {
     for (const entry of drifted) console.error(`  differs:   ${entry.pkg}`)
     process.exit(1)
   }
-  console.log(`route authentication gate: ${bodies.length} copies in sync`)
+  console.log(`route admission policy: ${bodies.length} copies in sync`)
 }
