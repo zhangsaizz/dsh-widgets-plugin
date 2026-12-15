@@ -905,6 +905,33 @@ pack → git diff 干净」。
     `DSH_HOME` + `--from-default-profile web` 自建 profile，桌面端随包 CLI
     `dsh --version` = 0.3.0-rc.2，HTTP 探针 14/14、无头 Edge 浏览器探针 20/20；证据与可复跑
     探针在 `.agents/upgrade-030-rc2/verify/`）。
+- **0.3.0 新能力的采用（本仓库已做）**：
+  - **Token 暴击接入官方会话面板**：`client-ui-token-crit` 注册静态分栏
+    `conversation.session.panel.section`（id `token-crit-usage`，order 110 →
+    `SessionPanelSection`），由官方面板托管框架、标题、折叠与排序，只在 Chat 视图的
+    会话面板里显示。三行数据全部来自既有响应式投影：累计用量（四桶之和）、上下文占用
+    （`projectedTokens` 只要存在就优先——包括压缩后合法出现的 0——仅在字段缺失时回退
+    `pressureTokens`；除以 `contextWindow`，80% 警示 / 95% 危急，配 `role="progressbar"`
+    与 4px 进度条）、缓存命中率（`cacheRead / (uncachedInput + cacheRead + cacheWrite)`，
+    提示词输入为 0 时不显示；不完全命中禁止四舍五入成 `100%`，接近满命中时保留必要小数）。
+    `panel-metrics.ts` 收拢非负/有限值清洗、阈值和百分比格式；`locales.ts` 用官方
+    `ctx.locale` 自有 NS `token-crit-panel`（zh/en），新增 peer：`dsh-client-locale`、
+    `dsh-client-ui-primitives`、`dsh-client-ui-session-panel`（均 `^0.3.0-rc.2`，
+    `minimumReleaseAgeExclude` 同步补 session-panel）。`TokenCritSectionVisibility`
+    观察 `shell.overlay` 台账，仅 widget-manager 的负优先级关闭影子会让分栏返回 null
+    （官方随即将标题隐藏且不占高度），card-container 的停靠影子不影响；没有
+    `tokenUsage` 投影时同样返回 null。投影存在但四桶全零是合法数据：标题与
+    「累计用量 0 tok」照常显示；上下文估算为 0 时显示 `0%` 与空进度条，仅缺失或非法
+    估算才隐藏该行。原有浮窗、卡片、底栏注册未改。
+  - **本次验收（0.3.0-rc.2，隔离 `DSH_HOME` + 已有 `widgettest` profile）**：
+    `pnpm typecheck`、`pnpm build`、纯函数/可见性/构建产物断言通过；`.agents/verify-panel.mjs`
+    全过。真实无头 Edge（Playwright）端到端 `verify.mjs` **50/50**：中文浅色与深色、
+    切 English 再回中文，官方会话面板内三行原生行与数值、tooltip、可访问进度条、
+    布局无裁切；在 Plugins → Widgets 停用后浮窗与分栏标题/行一起消失，重新启用恢复；
+    停靠卡片容器后浮窗隐藏而分栏保留；无 pageerror、无非预期 console error / HTTP 失败。
+    截图与证据在 gitignored `.agents/panel-ui/evidence/verify/`。同批调研的其他 0.3.0
+    机会（插件详情文档、`plugins.item.control`、session-monitor 复用官方状态/活动）
+    本次未采用，避免与官方已有后台任务/子代理活动重复。
 - **0.2.1 新能力的采用（本仓库已做）**：
   - **插件展示元数据**：7 个包都补了 `icon.svg` + `locale/{en,zh}.json`
     （`meta.title` / `meta.description`），`exports` 增加 `./locale/en.json` 与

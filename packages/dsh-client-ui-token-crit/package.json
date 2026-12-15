@@ -27,7 +27,8 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-ui-session",
         "@deepseek-ai/dsh-client-ui-renderer",
-        "@deepseek-ai/dsh-client-ui-layout"
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale"
       ],
       "platform": "web"
     }
@@ -41,10 +42,13 @@
     "@deepseek-ai/cordis": "^4.2.0",
     "@deepseek-ai/dsh-api-session-controller": "^0.3.0-rc.2",
     "@dsh-plugins/client-ui-card-container": "workspace:*",
+    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-ui-layout": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-primitives": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-ui-renderer": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-ui-session": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-session-panel": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-token-meter": "^0.3.0-rc.2",
     "react": "^19.3.1"
   }

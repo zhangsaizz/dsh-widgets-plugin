@@ -25,7 +25,7 @@
 | 8 | `BalanceController` + `useBalance` | 客户端数据层 | `@dsh-plugins/balance` | 注入 hook | 跟随当前 session + model，固定 30s 轮询刷新，暴露 `refresh()`；每轮另经 `remote.account`（延迟绑定，0.2.1）读取官方账号充值 + 赠送钱包，按币种折算成合成行（`account-balance.ts`） |
 | 9 | balance 视图 store | 客户端状态 | `@dsh-plugins/balance` | 注入 store | 缩放 / 吸附 / 折叠视图状态（`createBalanceViewStore`） |
 | 10 | 字典 NS `balance` | 客户端 i18n | `@dsh-plugins/balance` | client locale | zh / en 双语文案 |
-| 11 | Token 暴击挂件 `TokenCritWidget` | Web 挂件 | `@dsh-plugins/client-ui-token-crit` | `shell.overlay`（order 50） | 透明可拖动/缩放的 token 用量计数器 + 暴击动效 + 设置面板；**0.2.1 另注册 `shell.bottom`**（priority 1）底部通栏 `BottomMeter`——当前会话词元总量 + 输入/缓存/输出拆分，默认关、设置面板可开，官方 inspector 占位时自动让位 |
+| 11 | Token 暴击挂件 `TokenCritWidget` | Web 挂件 | `@dsh-plugins/client-ui-token-crit` | `shell.overlay`（order 50） | 透明可拖动/缩放的 token 用量计数器 + 暴击动效 + 设置面板；**0.2.1 另注册 `shell.bottom`**（priority 1）底部通栏 `BottomMeter`——当前会话词元总量 + 输入/缓存/输出拆分，默认关、设置面板可开，官方 inspector 占位时自动让位；**0.3.0 新增原生会话面板分栏 `SessionPanelSection`**（`conversation.session.panel.section`，id `token-crit-usage`，order 110）：累计用量 / 上下文占用 gauge / 缓存命中率，跟随应用语言、明暗主题与减弱动效；在「小组件」管理页关闭时同步隐藏，停靠卡片容器时保留 |
 | 12 | 会话监控看板 `SessionMonitorWidget` | Web 挂件 | `@dsh-plugins/client-ui-session-monitor` | `shell.overlay`（order 90） | 列出运行中/空闲/本轮完成的会话（子代理默认过滤、可配置时间范围默认 1h），完成一轮主动弹提醒（按状态配色：完成/待处理/出错/中止/阻塞/token 上限等，可自动消失或需确认），点击行一键跳转；**任务进度显示**（有任务在执行的会话带动画进度条 + 「第 N 轮 · 正在执行 <工具>」/子代理/后台任务标签，**多种活动并存时颜色与标签轮换**，工具与轮次由 Host 半折叠；**目标模式会话升级为确定进度条**「目标 第 X/Y 轮」，读 `projectionValues.goal` 实时百分比）；**行内 `cwd` chip**（0.2.1 `workingDirectory` 投影，basename + 全路径 tooltip，排在**会话标题后面**）；**行内 `formatStatus` 诊断 chip**（0.2.1：`migration-required` 显示琥珀色「格式待迁移」，tooltip 说明打开即迁移）；**红色 inbox 徽标**（头部 + 收起胶囊，5s 轮询 `/notifications`，**只计主会话回合结束**——`done`/`error`/`blocked`/`max-tokens`/`aborted`/`interrupted` 未读记录，子代理完成/审批/提问等不算红点但仍在待处理列表；点击跳最新一条并把**该会话的全部未读已读**；**点击任意会话行也会已读该会话**，红点同步扣减）；可收起为胶囊、拖右下角缩放、**拖左下角调整面板宽度**（`dsh.smon.width`，220–720px，右边缘固定）；面板/胶囊/提醒条为**液态玻璃**材质（与彩虹流光输入框同一配方） |
 | 13 | 会话监控 Host 半 + 状态路由 + 通知 inbox | Host 插件 + Web 路由 | `@dsh-plugins/client-ui-session-monitor` | `/_dsh/session-monitor/status` 等 9 条路由 | 监听 `turn/end` 记录结束原因（completed/aborted/blocked/error/max-tokens/interrupted）+ **`tool/call`→`tool/result` 折叠每会话执行中的工具**（`tools` 表）+ 累计轮次（`rounds` 表）+ **0.2.1 持久 job 事件折叠**（`job/registered` / `job/settled` → 快照行 `jobs { running, failed }`），浏览器半 3s 轮询取回；另把会话事件折叠为**持久化通知 inbox**（审批/回答/计划/出错/阻塞/token 上限/完成一轮/子代理完成/**后台任务失败 `job-failed`** 等，已读状态存 Host，桌面与网页共享） |
 | 14 | 会话监控配置面板 `SessionSettings` | Web 配置弹窗 | `@dsh-plugins/client-ui-session-monitor` | `widgets.config`（管理器「配置」弹窗） | 提醒开关/关闭方式/秒数/音效/提醒范围与列表显示选项 + **「桌面端会话监控」开关**（默认关，打开时经 `dsh-smon://` 拉起桌面应用并开始监控，关闭后桌面挂件暂停），localStorage 持久化；**按环境过滤（组件 31）**：Tauri 挂件专属的三项（该开关 + 桌面 inbox 的「处理后自动已读」「打开时自动全部已读」）只在 **web** 环境渲染（该挂件只与网页版部署 127.0.0.1:3080 通信），官方 Electron 桌面端**整段「桌面」区只留说明文案**（窗口即看板，后台提醒用「浏览器通知」）；`Notification` / WebAudio 缺席时对应的「浏览器通知」「提示音」行整行省略，不留永远打不开的开关 |
@@ -210,7 +210,7 @@
 
 - 包：`@dsh-plugins/client-ui-token-crit`（`packages/dsh-client-ui-token-crit`），**纯 UI**。
 - Host 半（`src/index.ts`）：空 apply（surface 占位）。
-- Client 半（`src/client/index.ts`）：`inject = ['slots']`，注册
+- Client 半（`src/client/index.ts`）：`inject = ['slots', 'locale']`，注册
   `shell.overlay`，id `token-crit`，order **50** → `TokenCritWidget`。
   **0.2.1 另注册 `shell.bottom`**（`priority: 1`，无 `id`）→ `BottomMeter`：root 作用域
   的底部通栏状态栏，显示当前会话词元总量 + 输入/缓存/输出拆分；默认**关**（设置面板
@@ -220,6 +220,19 @@
   在时遮蔽本栏（优雅降级）。`BottomMeter` 与徽标不共享 React 树，二者通过
   `./settings.ts` 的存储键 + `dsh.tcrit.settings-change` 窗口事件（外加跨标签 `storage`
   事件）同步开关与语言。
+- **0.3.0 原生会话面板分栏**：`ctx.slots.inject('conversation.session.panel.section', …)`
+  注册 `token-crit-usage`（order 110）→ `SessionPanelSection`；文案经 `ctx.locale` 注册
+  自有 NS `token-crit-panel`（zh/en），随应用语言切换。只挂在官方会话面板
+  （Chat 视图右侧，非全局浮窗、无轮询）。`TokenCritSectionVisibility` 观察
+  `shell.overlay` 台账：仅有 widget-manager 的负优先级关闭影子时返回 `false`，
+  `card-container` 的停靠影子不隐藏分栏；`hooks.visible` 注入后组件用 `useVisible`
+   响应。面板内的三行按数据可得性出现：累计总量（四桶之和）；上下文占用（优先
+   `projectedTokens`，即使为 0 也算存在，仅缺失或非法时回退 `pressureTokens`，除以
+   `contextWindow`；80% 警示 / 95% 危急，含 `role="progressbar"`）；缓存命中
+   （`cacheRead / (uncachedInput + cacheRead + cacheWrite)`，提示词输入非零时）。
+   合法零值不算缺失：累计为 `0` 显示 `0 tok`，上下文估算为 `0` 显示 `0%` 与空进度条；
+   没有 `tokenUsage` 投影或挂件被关闭则整个分栏返回 `null`。`panel-metrics.ts` 为无副作用
+   计算，`SessionPanelSection.module.css` 在官方行 CSS 变量之上只补数值强调与进度条样式。
 - 数据来源：标准 `useSessions` 会话投影 `tokenUsage`（uncachedInput / output /
   cacheRead / cacheWrite 分桶）——**无 Host RPC、无轮询**，运行时响应式推送。
   投影键的类型来自 `@deepseek-ai/dsh-token-meter/client`（`TokenUsageProjection`，
@@ -237,7 +250,11 @@
   `dsh-client-ui-renderer`、`dsh-client-ui-layout`、`dsh-client-ui-slots`、
   `dsh-api-session-controller`、`dsh-client-ui-session`、`dsh-token-meter`
   （**type-only**：投影键与 `TokenUsageProjection` 的类型来源，不在
-  `dsh.client.inject` 里——读的是 Host 推送的投影值，不需要该模块先加载）、`react`（peer）。
+   `dsh.client.inject` 里——读的是 Host 推送的投影值，不需要该模块先加载）、
+  `@deepseek-ai/dsh-client-ui-session-panel`（**type-only**：`conversation.session.panel.section`
+  槽声明）、`@deepseek-ai/dsh-client-locale`（运行时 `ctx.locale.register/bind`，也在
+  `dsh.client.inject`）、`@deepseek-ai/dsh-client-ui-primitives`（client 运行时图标，外部由壳提供）、
+  `react`（peer）。
 
 ### 3.3 卡片容器（`client-ui-card-container`）
 
@@ -992,7 +1009,7 @@ graph LR
 | `@deepseek-ai/dsh-api-remotes` | balance（client） |
 | `@deepseek-ai/dsh-client-ui-renderer` | 全部 6 个客户端包（`ctx.slots` 的 Context 合并，承接退役的 `dsh-client-runtime`） |
 | `@deepseek-ai/dsh-client-store` | balance（`defineStore` / `createSnapshotStore` 等 store API） |
-| `@deepseek-ai/dsh-token-meter` | client-ui-token-crit（**type-only**：`tokenUsage` / `contextPressure` 等投影键与 `TokenUsageProjection` 的类型来源；读的是 Host 推送的投影值，不需要该模块先加载） |
+| `@deepseek-ai/dsh-token-meter` | client-ui-token-crit（**type-only**：`tokenUsage` / `contextPressure` 等投影键与 `TokenUsageProjection` 的类型来源；读的是 Host 推送的投影值，不需要该模块先加载；原浮窗/底栏/卡片经 `useSessions` 读 `tokenUsage`，0.3.0 原生面板经 `useProjection` 直接读当前会话的 `tokenUsage` 与 `contextPressure`） |
 | `@deepseek-ai/dsh-session-projection` | client-ui-session-monitor（Host 半：`ctx.sessionProjections` 注册 `sessionMonitorTurnEnd` 投影单元 + 投影表类型面；**可选组合**，缺席时该注册跳过） |
 | `zod` | balance（typert 生成产物）、client-ui-session-monitor（投影 state/wire schema，deps） |
 | `@deepseek-ai/dsh-api-session-controller` | balance、client-ui-token-crit、client-ui-session-monitor（`ISessions` / `SessionListState` / `SessionSummary`） |
@@ -1001,7 +1018,9 @@ graph LR
 | `@deepseek-ai/dsh-client-ui-model-selection` | balance（**可选**：当前模型经 `ctx.get('modelDirectories')` 延迟读取，不在 inject / peer 里；缺席时看板显示「未选择模型」） |
 | `@deepseek-ai/dsh-client-ui-layout` | balance、client-ui-token-crit、client-ui-session-monitor、client-ui-card-container、client-ui-widget-manager（`shell.overlay` 类型合并） |
 | `@deepseek-ai/dsh-client-ui-conversation` | client-ui-rainbow-flow（`conversation.input.left` 类型合并） |
-| `@deepseek-ai/dsh-client-locale` | balance、client-ui-session-monitor、client-ui-card-container、client-ui-widget-manager |
+| `@deepseek-ai/dsh-client-locale` | balance、client-ui-token-crit（自有 NS `token-crit-panel`，原生会话面板分栏）、client-ui-session-monitor、client-ui-card-container、client-ui-widget-manager |
+| `@deepseek-ai/dsh-client-ui-primitives` | client-ui-token-crit（client：原生会话面板分栏的图标 `IconLayersOutlineRegular` / `IconGaugeOutlineRegular` / `IconDatabaseOutlineRegular`，由壳的种子模块提供） |
+| `@deepseek-ai/dsh-client-ui-session-panel` | client-ui-token-crit（**type-only**：官方 `conversation.session.panel.section` 槽与 owner props 声明；0.3.0 新增表面，缺席时注册等待该槽） |
 | `@deepseek-ai/dsh-session` | client-ui-session-monitor（Host 半 `session/event` 类型） |
 | `@deepseek-ai/dsh-client-ui-plugin-manager` | balance、client-ui-session-monitor、client-ui-card-container、client-ui-rainbow-flow（type-only：官方 Plugins 页的 `plugins.row.config` 槽契约，把各自配置面板挂到 bundle 行配置页，key 为 `<bundle 包名>#<行 id>`）、client-ui-widget-manager（type-only：`plugins.tab` 槽契约，贡献「小组件」tab 并声明 `widgets.config` 子槽） |
 | `@deepseek-ai/dsh-client-ui-slots` | balance、client-ui-token-crit、client-ui-session-monitor、client-ui-card-container、client-ui-rainbow-flow、client-ui-widget-manager |
@@ -1046,6 +1065,7 @@ Host 半用 esbuild，浏览器半用 **Vite library mode**（与官方 deepseek
 | `shell.overlay` | `balance` | 100 | balance | `BalanceWidget` |
 | `shell.overlay` | `token-crit` | 50 | client-ui-token-crit | `TokenCritWidget` |
 | `shell.bottom` | —（single 槽无 id） | priority **1** | client-ui-token-crit | `BottomMeter`（当前会话词元用量底栏，默认关；官方 inspector 以 priority 0 占位时被遮蔽） |
+| `conversation.session.panel.section` | `token-crit-usage` | 110 | client-ui-token-crit | `SessionPanelSection`（官方会话面板的「Token 用量」分栏；session 作用域 list 槽；关闭浮窗时同步隐藏，停靠不隐藏） |
 | `shell.overlay` | `session-monitor` | 90 | client-ui-session-monitor | `SessionMonitorWidget` |
 | `shell.overlay` | `card-container` | 20 | client-ui-card-container | `CardContainerWidget`（声明子槽 `widgets.card`） |
 | `shell.overlay` | `balance` / `token-crit` / `session-monitor` | priority -1（影子） | client-ui-widget-manager | `ShadowWidget`（禁用时隐藏挂件） |

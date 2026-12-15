@@ -1,0 +1,86 @@
+/* Session-panel rows are laid out by ui-session-panel through data-row-part.
+   This module adds only token-crit's numeric emphasis and occupancy gauge,
+   using semantic shell tokens so both light and dark themes work. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.section .row {
+  min-width: 0;
+}
+
+.section .lines {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.section .totalValue,
+.section .metric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.section .totalValue {
+  color: var(--dsw-alias-label-primary, #e8eaf0);
+  font-weight: 600;
+}
+
+.section .unit {
+  margin-left: 2px;
+  color: var(--dsw-alias-label-tertiary, #8a93a6);
+  font-size: var(--dsw-font-xxs-12, 12px);
+  font-weight: 500;
+}
+
+.section .metric {
+  color: var(--dsw-alias-label-secondary, #b4bccb);
+  font-weight: 600;
+}
+
+.section .metric[data-level='elevated'] {
+  color: var(--dsw-alias-state-warn-primary, #d98a00);
+}
+
+.section .metric[data-level='critical'] {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+.gaugeRow > [data-row-part='body'] {
+  padding-bottom: 6px;
+}
+
+.gauge {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 4px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary, #8a93a6) 20%, transparent);
+}
+
+.gaugeFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-state-business-primary, #4d8dff);
+  transition: width 180ms ease-out;
+}
+
+.gaugeFill[data-level='elevated'] {
+  background: var(--dsw-alias-state-warn-primary, #d98a00);
+}
+
+.gaugeFill[data-level='critical'] {
+  background: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gaugeFill {
+    transition: none;
+  }
+}

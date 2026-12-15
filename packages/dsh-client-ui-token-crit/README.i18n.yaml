@@ -3,5 +3,5 @@
 # editing either side, bring the other along and re-record with:
 #   git hash-object packages/dsh-client-ui-token-crit/README.md
 #   git hash-object packages/dsh-client-ui-token-crit/README.zh.md
-README.md: 74af7b088a0afc073b78371656ffb6372c20d763
-README.zh.md: 0e9fe456b7c52a3ba93f8570023620b9e3f4e5f3
+README.md: 72fe2f7ecedce0eeeda6879408f8791d53f223a1
+README.zh.md: cb24099bd92f65b92e43f081286dfa3eb47f587c
