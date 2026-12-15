@@ -122,10 +122,10 @@ export function ClockWidget({ t }: ClockWidgetProps) {
   "files": ["lib", "icon.svg", "locale/*.json"],
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/dsh-client-ui-renderer": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-layout": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-layout": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.2",
     "react": "^19.3.1"
   }
 }
