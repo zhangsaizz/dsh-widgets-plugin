@@ -10,7 +10,7 @@
  *
  * All four surfaces read the session's token projections reactively — no Host
  * RPC and no polling. The panel section builds on the 0.3.0 slot and locale
- * services; the package's peer baseline is ^0.3.0-rc.2.
+ * services; the package's peer baseline is ^0.3.0-rc.4.
  *
  * @module @dsh-plugins/client-ui-token-crit/client
  */
