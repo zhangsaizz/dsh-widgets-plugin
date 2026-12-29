@@ -7,12 +7,12 @@
  * config panel is registered into the widget manager's "Configure" dialog
  * (`widgets.config` slot), not into the settings menu.
  *
- * `remote.balance` is provided by this same apply (via `$mount`), so it is
+ * `remote:balance` is provided by this same apply (via `$mount`), so it is
  * read after the mount. It is deliberately NOT listed in `inject`: cordis
  * resolves declared injects along the fiber parent chain at load time, and
  * this plugin's own `$mount` contribution lives in a sibling fiber — declaring
- * `remote.balance` would stall the plugin as inactive instead of making the
- * property resolvable. The store lookup uses `ctx.get('remote.balance')`
+ * `remote:balance` would stall the plugin as inactive instead of making the
+ * property resolvable. The store lookup uses `ctx.get('remote:balance')`
  * (isolate-keyed, no inject requirement), which returns the same namespace
  * service object `ctx.remote.balance` would expose.
  *
@@ -76,7 +76,7 @@ export const REFRESH_INTERVAL_MS = 30_000
 
 /**
  * Required services: the Remote mount service, overlay slots, sessions, and
- * locale. `remote.balance` is intentionally absent: it is provided by this same
+ * locale. `remote:balance` is intentionally absent: it is provided by this same
  * apply via `$mount`, and cordis would treat a declared inject of it as an
  * unmet dependency (see the module header). `modelDirectories` is absent too:
  * it belongs to the optional ui-model-selection plugin and is read late-bound
@@ -99,7 +99,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   const t = ctx.locale.bind(NS)
   const controller = new BalanceController(
-    ctx.get('remote.balance') as BalanceRemote,
+    ctx.get('remote:balance') as BalanceRemote,
     ctx.sessions,
     // Late-bound on purpose: ui-model-selection is not a declared dependency of
     // this plugin, so the service may be absent now and appear later; the
@@ -107,9 +107,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
     () => ctx.get('modelDirectories') as ModelDirectoriesLike | undefined,
     REFRESH_INTERVAL_MS,
     // The official DeepSeek account is optional too (an install without the
-    // account plugin has no `remote.account`): read it late-bound on each
+    // account plugin has no `remote:account`): read it late-bound on each
     // refresh so the wallets join the all-accounts view when signed in.
-    () => ctx.get('remote.account') as AccountRemoteLike | undefined,
+    () => ctx.get('remote:account') as AccountRemoteLike | undefined,
     () => ctx.locale.getSnapshot().active,
   )
 
@@ -126,7 +126,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // this callback and keeps the dashboard minus wallet rows. The `account`
   // namespace is never declared in `dsh.client.inject` (that would make this
   // plugin inactive on shells without the account controller).
-  ctx.inject(['remote.account'], () => { void controller.refresh() })
+  ctx.inject(['remote:account'], () => { void controller.refresh() })
 
   ctx.effect(() => {
     const disposeRegistration = ctx.slots.register({

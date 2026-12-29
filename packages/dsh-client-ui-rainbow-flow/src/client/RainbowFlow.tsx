@@ -47,6 +47,7 @@ import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots
 import React from 'react'
 import styles from './RainbowFlow.module.css'
 import { CHARS_PER_TOKEN, SAMPLE_MS, easeSpeed, rateToDuration } from './rate'
+import { runningToolCallCount, streamingTextLength } from './chat-activity'
 import {
   getSettings,
   subscribeSettings,
@@ -171,16 +172,17 @@ export function RainbowFlowGlow({ useSession, useChat }: RainbowFlowProps): Reac
   const on = React.useSyncExternalStore(subscribe, getSnapshot)
   const running = useSession((s) => s.running)
   // The rate sampler and the mood cross-fade read the live Chat target: the
-  // streaming partial assistant's text length and the running tool calls —
-  // neither rides the Session lifecycle snapshot any more.
-  const partial = useChat((c) => c.legacy.partial)
-  const toolCallCount = useChat((c) => c.legacy.runningCalls.length)
+  // latest visible running assistant step's streaming text length and the
+  // visible running root tool calls (0.4.0 removed the legacy snapshot
+  // projection; both now come from the keyed Chat nodes).
+  const streamingLength = useChat(streamingTextLength)
+  const toolCallCount = useChat(runningToolCallCount)
   // Settings (opacity / speed / mood) — re-read live on change.
   const settings = React.useSyncExternalStore(subscribeSettings, getSettings)
 
-  // Keep the latest chat snapshot readable from the rAF loop below.
-  const partialRef = React.useRef(partial)
-  partialRef.current = partial
+  // Keep the latest chat readings readable from the rAF loop below.
+  const streamingLengthRef = React.useRef(streamingLength)
+  streamingLengthRef.current = streamingLength
   const toolCallCountRef = React.useRef(toolCallCount)
   toolCallCountRef.current = toolCallCount
 
@@ -240,13 +242,7 @@ export function RainbowFlowGlow({ useSession, useChat }: RainbowFlowProps): Reac
     // Sample the streaming output length and update the EMA rate -> target
     // breathing frequency in Hz (1 / period: faster output -> faster breath).
     const sample = (now: number): void => {
-      const partial = partialRef.current
-      let len = 0
-      if (partial && Array.isArray(partial.blocks)) {
-        for (const b of partial.blocks) {
-          if (b && typeof b.text === 'string') len += b.text.length
-        }
-      }
+      const len = streamingLengthRef.current
       if (lastLen < 0) { lastLen = len; lastTick = now; return }
       const dt = (now - lastTick) / 1000
       const dlen = len - lastLen

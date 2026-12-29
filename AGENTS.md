@@ -166,9 +166,9 @@ pack → git diff 干净」。
   用户绑定不再是单独的 settings 分区：**插件自己的 `Config` 条目就是设置命名空间**
   （见「0.1.5 → 0.1.7 的 API 迁移」）。
 - 浏览器半（`src/client/index.ts`）先 `await ctx.remote.$mount(TYPERT_REMOTE)` 再注册
-  看板挂件与 `widgets.config`。`remote.balance` **不进 inject 列表**——cordis 声明式
+  看板挂件与 `widgets.config`。`remote:balance` **不进 inject 列表**——cordis 声明式
   inject 沿 fiber 父链解析，`$mount` 的贡献在旁支 fiber，声明会卡死插件；挂载后经
-  `ctx.get('remote.balance')` 按 store 直读。
+  `ctx.get('remote:balance')` 按 store 直读。
 - 已**废弃对 deepseek-harness 的同步**（`sync.mjs` 已删）：余额源码手工维护。
 - 包内跨模块一律相对 import；`@dsh-plugins/balance/types` 等子路径保留给外部类型消费者。
 - 小组件管理目录（`dsh-client-ui-widget-manager/src/client/widgets.ts`）把余额看板
@@ -207,14 +207,19 @@ pack → git diff 干净」。
 
 ## 关键现状与坑
 
-- **官方 API 基线**：`@deepseek-ai/*` 依赖为 `^0.3.0-rc.4`（npm **`next`** dist-tag 的当前
-  指向，且主包 `@deepseek-ai/dsh` 的 `latest` 也已同步过去；root devDeps
-  `dsh-host-webserver` / `dsh-settings` 为精确 `0.3.0-rc.4`，
-  `@deepseek-ai/schemastery` 为 `^3.20.0`，`@deepseek-ai/cordis` 为 `^4.2.0`，
-  `@deepseek-ai/cordis-plugin-loader` 为 `^1.2.0`，`@deepseek-ai/cosmokit` 为 `^1.10.0`，
-  `zod` 精确钉 `4.6.6`，客户端 peer 的 `react` 为 `^19.3.1`。0.3.0-rc.3 → rc.4 仍是同一
-  元组内的依赖基线升级，本仓库无需源码适配（上游有未消费的新增行为，见下方迁移小节）；
-  此前 0.3.0-rc.2 → rc.3 与 rc.1 → rc.2 也都是同一元组内的依赖基线升级、无源码改动；
+- **官方 API 基线**：`@deepseek-ai/*` 依赖为 `^0.4.0-rc.1`（最新 0.4.0-rc.1；本机访问
+  registry.npmjs.org 时 `latest`/`next` 元数据一度滞后仍报 0.3.0-rc.4，以
+  registry.npmmirror.com 的 dist-tags 与本机桌面端随包运行时 0.4.0-rc.1 为准；安装用
+  `pnpm install --registry=https://registry.npmmirror.com`，pnpm 11.7 不读
+  `npm_config_registry`）。root devDeps 的 `dsh-host-webserver` / `dsh-settings` 为精确
+  `0.4.0-rc.1`，`@deepseek-ai/schemastery` 为 `^3.21.0`，`@deepseek-ai/cordis` 为 `^4.3.0`，
+  `@deepseek-ai/cordis-plugin-loader` 为 `^1.3.0`，`@deepseek-ai/cosmokit` 为 `^1.11.0`，
+  `zod` 精确钉 `4.6.6`，客户端 peer 的 `react` 为 `^19.3.1`，root `typescript` 为 `^5.9.3`。
+  0.3.0-rc.4 → 0.4.0-rc.1 是 **跨 minor 元组的升级**：仓库 lockfile 的 `@deepseek-ai/*` 包
+  86 → 87、白名单 98 → 99 条，框架补丁升到 cordis 4.3.0 线，本仓库必须改三处源码（彩虹流光去掉
+  已删除的 `ChatSnapshot.legacy`、余额插件关联服务键改 `remote:balance`/`remote:account`、
+  balance 的 `listConfigurableProviders().find()` 回调补显式类型），详见下方迁移小节；
+  此前 0.3.0-rc.3 → rc.4 与 rc.2 → rc.3、rc.1 → rc.2 都是同一元组内的依赖基线升级、无源码改动；
   上一轮 0.2.2-rc.5 → 0.3.0-rc.1
   是 **跨 minor 元组的大版本升级**：依赖图 61 增 8 减（新增 `dsh-client-ui-*` 一批与
   `dsh-session-data` / `dsh-session-store` 等会话栈包，移出 `dsh-tool-executor-*` /
@@ -985,7 +990,7 @@ pack → git diff 干净」。
     `DSH_HOME` + `--from-default-profile web` 自建 profile，桌面端随包 CLI
     `dsh --version` = 0.3.0-rc.3，HTTP 探针 14/14、无头 Edge 浏览器探针 20/20；证据与可复跑
     探针在 `.agents/upgrade-030-rc3/verify/`）。
-- **0.3.0-rc.3 → 0.3.0-rc.4 的 API 迁移**（本仓库已完成，**当前基线**）：
+- **0.3.0-rc.3 → 0.3.0-rc.4 的 API 迁移**（本仓库已完成，历史基线）：
   逐包下载 npm tarball 比对：两版 BFS 依赖图各 **398 个包**（roots 34），无新增、无移出；
   取回并解包 380 个包（7 个框架包两版同为 `alpha.4` 未重取，11 个平台可选二进制包
   `libreoffice-kit*` / `node-addon-system*` 未取、本仓库不依赖；图外 4 个叶子包
@@ -1061,6 +1066,124 @@ pack → git diff 干净」。
     `DSH_HOME` + `--from-default-profile web` 自建 profile，桌面端随包 CLI
     `dsh --version` = 0.3.0-rc.4，HTTP 探针 14/14、无头 Edge 浏览器探针 20/20；证据与可复跑
     探针在 `.agents/upgrade-030-rc4/verify/`）。
+- **0.3.0-rc.4 → 0.4.0-rc.1 的 API 迁移**（本仓库已完成，**当前基线**）：
+  跨 minor 元组升级（0.3.0 → 0.4.0）。本机访问 registry.npmjs.org 时 `latest`/`next` 一度仍报
+  0.3.0-rc.4，registry.npmmirror.com 与桌面端随包运行时（`D:\DeepSeek Harness`，CLI
+  `dsh --version` = 0.4.0-rc.1）已是 0.4.0-rc.1；fresh resolve 用
+  `pnpm install --registry=https://registry.npmmirror.com`（pnpm 11.7 不读
+  `npm_config_registry`，首次直接跑会回落到 npmjs 并报 `ERR_PNPM_META_FETCH_FAIL`）。
+  **依赖与版本**：仓库 lockfile 的 `@deepseek-ai/*` 包 **86 → 87**，唯一新增
+  `@deepseek-ai/dsh-session-search@0.4.0-rc.1`（被 `dsh-api-session-controller` 以 peer 引入）；
+  `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` **98 → 99 条**（93 条 rc.1 DSH + 6 条框架，
+  新增 `dsh-session-search@0.4.0-rc.1`）；删 lockfile + `node_modules` fresh resolve 后
+  `pnpm peers check` = `No peer dependency issues found`，`zod` 仍 dedupe 到精确 `4.6.6`，
+  `react` 为 `19.3.1`。框架按 desktop runtime 的声明整体推进：
+  `cordis 4.2.1 → 4.3.0`、`cordis-plugin-{group,include,loader} 1.2.1 → 1.3.0`、
+  `cosmokit 1.10.1 → 1.11.0`、`schemastery 3.20.1 → 3.21.0`；package.json 保持 semver range
+  （`^4.3.0` / `^1.3.0` / `^1.11.0` / `^3.21.0`）。root `typescript` specifier 由 `^5.5.0` 提到
+  `^5.9.3`：`^5.5.0` 在 mirror 元数据下 fresh resolve 出 5.5.2（旧 lockfile 实为 5.9.3），而
+  `packages/dsh-balance/tsconfig.build.json` 使用 TS 5.7+ 的 `rewriteRelativeImportExtensions`，
+  `pnpm build` 内嵌 tsc 报 TS5096/TS5023；提到 `^5.9.3` 后解析回 5.9.3、build 通过。
+  **本仓库源码适配（三处）**：
+  - **`dsh-client-ui-chat` 删除 `ChatSnapshot.legacy`**：旧的兼容投影 `legacy.partial`
+    （运行时 assistant 的流式 blocks）与 `legacy.runningCalls`（未 settle 的 root tool calls）
+    在 0.4.0-rc.1 一并移除（builder 的 `LegacySliceBuilder` 与 `StatsPills` 的旧字段消费删除）。
+    新 `ChatSnapshot` 为键控节点树：可见节点顺序 `order`、`nodes.get(key)`/`nodes.values()`、
+    `locations`、`navigation`、`timeline`。彩虹流光新增 `src/client/chat-activity.ts`：
+    `streamingTextLength(snapshot)` 取可见且 `status === 'running'` 的 `assistant-step` 节点（按
+    `anchorSeq` 取最新者）的 blocks 文本长度之和；`runningToolCallCount(snapshot)` 数可见的
+    `tool-call` 根节点中 `!( 'kind' in root )` 的运行中调用（与旧 `legacy.runningCalls` 同一集合，
+    不含 `subCalls`）。两者是 type-only 解析、返回原始 number 的 `useChat` 选择器，不新增运行时
+    import（bundle 外部 `require` 不变，仍不 `require` ui-chat）。`RainbowFlowGlow` 改用这两个
+    选择器 + ref 供 rAF 采样，流式文本增长 / 工具数驱动的呼吸速率与冷色调语义不变。
+  - **cordis 4.3.0 关联服务键改用 `:`**（`v0.4.0-alpha.1` 的 `cordis-associate-colon` 指南）：
+    `remote.<namespace>` → `remote:<namespace>`、`uiSession.<name>` → `uiSession:<name>`、
+    `connection.authentication` → `connection:authentication`；本轮 cordis 仍对 `.` 做静默
+    normalize（临时兼容，后续会删），必须现在迁移。`packages/dsh-balance/src/client/index.ts`
+    的 `ctx.get('remote.balance')`、`ctx.get('remote.account')`、`ctx.inject(['remote.account'])`
+    改为 `remote:balance` / `remote:account`（`account-balance.ts` 注释同步）；属性读取
+    `ctx.remote.balance` / `ctx.remote.account` 保持点号不变。同批 `ctx.on()` / `ctx.once()` 不再
+    接受 boolean `prepend` 简写（改传 `{ prepend: true }`），本仓库没有用到；`inject` / `ctx.inject`
+    的其他键（`remote`、`slots`、`sessions`、`locale`、`settings`、`jobs`、`workspaces`、`webServer`、
+    `sessionProjections`、`lifetime` 等）都不受影响。
+  - **balance 单包 build 的隐式 any**：`src/runtime.ts` 的
+    `llm.listConfigurableProviders().find((entry) => ...)` 在 root `pnpm typecheck` 下因
+    Context 里有 `llm` 类型而通过，但 `tsconfig.build.json` 单独 emit balance 时 0.4.0 的
+    `dsh-llm` 类型不再经其他依赖传递进来，`ctx.get('llm')` 退化成 any → TS7006。回调参数显式标注
+    `(entry: { provider: string; displayName?: string })`，保持既有 duck-typing 与运行行为。
+  **上游指南与消费面逐项核对**（旧 rc.4 用 `git worktree` + `pnpm install --offline` 从本地
+  store 物化，新 rc.1 为 fresh install；脚本/JSON 在 gitignored
+  `.agents/upgrade-040-rc1/diffs/`：`diff-graph.mjs`、`diff-detail.mjs`、`graph-detail.json`、
+  `dom-check.mjs`、`show.mjs`；upgrade-guide 从 `app.asar/dsh/node_modules/@deepseek-ai/dsh/docs`
+  复制到 `.agents/upgrade-040-rc1/upgrade-guide-040/`）：
+  - **0.4.0-rc.1 tarball 的指南目录只到 `v0.4.0-alpha.3`**（即 alpha.3 → 下一版的指南，
+    没有 rc.1 自己的指南）。本仓库范围逐项读过 `v0.3.0-rc.4`（12 条）、`v0.4.0-alpha.1`（10 条）、
+    `v0.4.0-alpha.2`（12 条）、`v0.4.0-alpha.3`（1 条）：只有 `cordis-associate-colon` 需要适配；
+    `cordis-event-options`（boolean prepend）未用；`session-directory-readers`
+    （`/client/directories` 删除、`ISession.workingDirectory()` 等）本仓库不读（balance 的
+    `modelDirectories()` 是可选 `ui-model-selection` 服务，不是会话目录入口）；
+    `transcript-width-variables`（`--dsh-chat-content-width` / `--dsh-composer-card-max-width`）
+    本仓库 CSS 未引用；`client-commands` / `input-trigger`（自定义 Web composition）、
+    `explicit-hostid-workspace-files`、`job-registry-detach`、`subagent-results`、
+    `agent-loop-create`、`llm-type-map-declarations`、`workspace-identity-by-id` 等均不触达本仓库。
+  - **会话 / 工作区栈**：`dsh-api-session-controller` 的 `ISessions.search` 删除，改
+    `searchStream(request, signal): AsyncIterable<SessionSearchFrame>`；`fork` 选项删
+    `origin: 'side'`；`SessionSnapshot` 新增可选 `cwd?`；`ISession` 新增 `workingDirectory()` /
+    `executionWorkingDirectory()` / `resumeQueue()`（`v0.3.0-rc.4` 的 `session-directory-readers`
+    指南）；`SessionSummary` 仍带 `retainedBy`、`SessionListState.byId` 仍为
+    `Record<SessionId, SessionSummary>`，`currentSessionId()` 的 `retainedBy.mainView` 读法不变
+    （实测打开会话后监控行 current 标记与 token-crit 底栏的正常显示依赖它）。`dsh-workspace`
+    存储域升 v3（Workspace 拥有 `defaultEnvironmentId` 与 `environments`，旧版本拒绝打开 v3 文件及
+    含 `environment/change` 的会话日志；`Workspace.path` / `status()` 删除），
+    `dsh-api-workspace-controller` / `ui-workspace` 随之新增 `environments` / `unavailableDirectories` /
+    `checkResources`、`workspace.edit` / `ctx.uiWorkspace.editProject` /
+    `conversation.session.panel.environment.row` 等；`WorkspaceSource`（`getSnapshot`/`subscribe`）
+    与 `UiWorkspace.openSession(target)` 签名未变，本仓库归档桥（`ctx.workspaces.list`）与跳转
+    不受影响。
+  - **Jobs**：`dsh-api-job-controller` 的 `job.list` roster 现在排除已附加的前台任务直到 detach
+    提升（`rows.ts` 过滤 `job.attached`，订阅也忽略附加任务的 lifecycle 事件）；`inject` 键由
+    `remote.job` 改 `remote:job`（该包内部实现）；本仓库 `jobs-bridge.ts` 继续用
+    `ctx.jobs.state` / `watchRows(id)`，API 与类型兼容。`dsh-api-workspace-controller` /
+    `dsh-api-job-controller` 的变更只涉及各自内部生成物与新增方法。
+  - **Plugin manager / 会话面板**：`dsh-client-ui-plugin-manager` 改版较大（My Plugins 工作区、
+    统一插件详情页、`plugins.section.detail` / `plugins.detail.shell` / `plugins.item.preview` /
+    `plugins.bundle.settings` 等新槽，旧 `FailureNotice` / `header-scroll` 删除）；本仓库使用的
+    `plugins.tab`、`plugins.row.config`、`PluginConfigViewProps`（`view: 'summary' | 'page'`，
+    `form?: ConfigPageForm`）以及 `plugins.item` 都保持不变（`slot-contract.d.ts` 对比）。
+    `dsh-client-ui-session-panel` 新增 project/environment 行（`ProjectRow` 重写、
+    `ProjectEnvironmentRow` 新文件），`conversation.session.panel.section` 槽与 `SessionPanelSection`
+    契约未变；实测打开会话后 token-crit 的 `token-crit-usage` 分栏仍在 DOM 中（累计用量、
+    上下文占用、缓存命中三行）。
+  - **DOM / CSS 契约**：彩虹流光依赖的 `data-chat-flow`、`data-chat-flow-kind`、
+    `data-chat-group-key`、`data-chat-turn`、`data-chat-motion`、`data-turn-process`、
+    `data-shimmer`、`data-slot` 仍存在；计数有变化（ui-chat 新增 `data-command-input`、
+    `data-question-reply`、`data-running`、`data-chat-empty`、`data-slot-item`、`data-turn-card`、
+    `data-action-card`、`data-plan-artifacts`、`data-after-changes`；ui-conversation 删
+    `data-conversation-composer-overlay`、`data-slot-factory-children` 并减少 `data-slot`；
+    ui-primitives 新增 `data-message-bubble`、`data-dsh-pointer-focus`、`data-flush-start` 等）；
+    `_title` / `_summary` / `_leading` / `_chevron` / `_durationNumber` / `_fileLink` / `_primary`
+    后缀计数在 ui-chat / ui-conversation / ui-primitives 中与 rc.4 相同。`ui-chat` 的
+    `TextShimmer` / `data-shimmer`、`conversation.input.left|right` 槽与 props（`useSession` /
+    `useChat`）仍可用；实测打开种子会话后 `data-rf-tool-cat=274` / `data-rf-group-cat=5` /
+    `data-rf-turn-cat=1`，`data-rf-latest` / `data-rf-latest-fold` 归 0，控制台零真实 error /
+    pageerror。
+  - **Host / wire**：`dsh-host-webserver` 仅把 `IndexInjection` / `IndexInjectionPlacement` 类型
+    从 `injections.ts` 挪到新 `types.ts`（`register()` 行为与 `WebRoute | WebResourceRoute` 未变）；
+    `dsh-settings`、`dsh-credentials`、`dsh-client-store`、`dsh-client-ui-renderer`、
+    `dsh-client-ui-session`（仅注释）、`dsh-client-ui-slots` 无运行时变化；`dsh-session-projection`
+    仅注释/文档整理（`ProjectionDefinition` + `stateVersion` 未变，`turn-end-projection.ts` 无需
+    bump）；`dsh-session` / `dsh-token-meter` 的运行时变化不在本仓库消费的 event payload /
+    projection 读取面上（`turn/end`、`tool/call`、`tool/result`、`tokenUsage` 读取照常）；
+    `dsh-typert-protocol` / `dsh-typert-registry` 运行时无变化，strict codec 仍要求 `create()`
+    惰性工厂，**`lib/typert.*` 无需重生成**（实测 `/api/balance/query`、`/api/balance/list` 正常
+    应答）；`dsh-api-remotes` 的转发事件表仅新增 `auxiliary-model/changed`，`ctx.remote.$mount`
+    与 `account/getBalance` 等语义未变（实测 `/api/account/getBalance` 有请求返回）；6 个 bundle
+    的外部 `require()` 仍只有 react / react/jsx-runtime / dsh-client-store / dsh-client-ui-slots /
+    dsh-client-ui-primitives，浏览器实测 6 个 bundle 全部激活。
+  - **实测验收（0.4.0-rc.1）**：见「DSH 桌面端（Electron）」§实测验收第 15 条（隔离 `DSH_HOME` +
+    `--from-default-profile web` 自建 profile，桌面端随包 CLI `dsh --version` = 0.4.0-rc.1，
+    HTTP 探针 14/14、无头 Edge 浏览器探针 20/20；证据与可复跑探针在
+    `.agents/upgrade-040-rc1/verify/`）。
 - **0.3.0 新能力的采用（本仓库已做）**：
   - **Token 暴击接入官方会话面板**：`client-ui-token-crit` 注册静态分栏
     `conversation.session.panel.section`（id `token-crit-usage`，order 110 →
@@ -1150,14 +1273,14 @@ pack → git diff 干净」。
     配置页（列数/清空停靠/重置设置可见）、点 `彩虹流光` 行进入配置页（透明度/速度/
     思考冷色调/命令上色/每类颜色可见）；控制台零 error。
   - **官方 DeepSeek 账号余额**（0.2.1 `account` Remote）：balance 看板每轮刷新经
-    `ctx.get('remote.account').getBalance({ version, locale, timezoneOffsetSeconds })`
+    `ctx.get('remote:account').getBalance({ version, locale, timezoneOffsetSeconds })`
     读取已登录 Platform 账号的充值 + 赠送钱包，按币种折算成合成行（`total = 充值 + 赠送`，
     `toppedUp` / `granted` 保留拆分，金额按官方展示规则取两位小数）。**可见面**：单账户
     视图在 provider 余额下方显示「DeepSeek 账号」一行；多账户视图追加独立行；收起胶囊在
     provider 无可用余额时回退显示官方钱包；卡片容器卡片同样回退。不依赖会话或模型选择，
     「无会话」「未选择模型」两态也显示。未登录（Host 返回 null）、读取抛错、或壳没有
     account 插件时都是 0 行，绝不影响厂商列表。`account` 命名空间异步安装，故 `apply`
-    里用 `ctx.inject(['remote.account'], …)` 唤醒一次立即刷新，之后随 30s 轮询；无
+    里用 `ctx.inject(['remote:account'], …)` 唤醒一次立即刷新，之后随 30s 轮询；无
     type-only peer（结构类型自持），未登录时只读本地凭据、不发网络请求。widget 对
     `vendor === 'deepseek-account'` 的行用 locale key `accountVendor` 本地化显示名。
     **模型路由联动**：单账户主余额始终跟随当前会话所选模型的路由（`ctx.modelDirectories`
@@ -1169,7 +1292,7 @@ pack → git diff 干净」。
   - **本批验收**：`account-balance` 纯映射单测（CNY/USD 折算与拆分、坏账本丢弃、
     null/failed/空钱包 → 0 行、metadata 形状、`accountRouteResult` 只认
     `deepseek-account` 且无钱包/其他路由返回 undefined）→ PASS；隔离实例临时 debug 追踪
-    确认 `remote.account` present、`ctx.inject` 唤醒触发 refresh、`getBalance` 返回
+    确认 `remote:account` present、`ctx.inject` 唤醒触发 refresh、`getBalance` 返回
     `{ ok: true, value: null }`（未登录）、多账户视图无合成行、控制台零 error；追踪日志
     已移除，最终构建产物不含 `balance-debug`。**模型路由切换实测**（隔离实例 + 临时复制
     的本机官方账号凭据，事后已还原）：把会话模型投影临时 patch 成
@@ -1409,7 +1532,8 @@ $env:DSH_HOME="$env:TEMP\dsh-preflight"; "…/dsh.cmd" widgettest --from-default
 第 11 项 2026-12-14 / 桌面端 0.3.0-rc.1，
 第 12 项 2026-12-15 / 桌面端 0.3.0-rc.2，
 第 13 项 2026-12-17 / 桌面端 0.3.0-rc.3，
-第 14 项 2026-12-21 / 桌面端 0.3.0-rc.4）**
+第 14 项 2026-12-21 / 桌面端 0.3.0-rc.4，
+第 15 项 2026-12-29 / 桌面端 0.4.0-rc.1）**
 
 1. **真实 bundle 栈预检**：把 `profiles/desktop` 原样复制成隔离 home 里的
    `profiles/desktoptest`（保留 `dsh-base` / `dsh-web-app` /
@@ -1724,6 +1848,44 @@ $env:DSH_HOME="$env:TEMP\dsh-preflight"; "…/dsh.cmd" widgettest --from-default
     （`http-probe.mjs` / `browser-probe.mjs` / `diagnose-open.mjs` + `evidence/` 的浏览器
     JSON、截图、`browser-evidence.json`；`?token=` 一次性，重启实例后需重新取 token）。
     验证完毕已停止隔离实例并确认 19409 端口释放。
+
+15. **桌面端运行时 0.4.0-rc.1 验收（2026-12-29，隔离 home + 自建 web profile，
+    Playwright / 无头 Edge）**：桌面端随包 CLI（`…\resources\runtime\cli\bin\dsh.cmd`，
+    `dsh --version` = 0.4.0-rc.1）在 `$env:TEMP\dsh-040rc1-06-verify\home` 的隔离 `DSH_HOME`
+    里 `widgettest --from-default-profile web --dump-config`（创建后打印并退出）→
+    `pnpm install:profile widgettest --cli …`（7 个 `link:` 包）→ 把真实 home 的
+    `~\.dsh\sessions\--D-project-dsh-widgets-plugin--` 只读复制进隔离 home 做种子会话（40 文件 /
+    41,388,634 B；只用项目内会话，不复制凭据）。`--dump-config` 退出 0，6 条
+    `@dsh-plugins/*` 行齐全（引擎范围 `>=0.4.0-rc.1 <0.5.0` 被接受，无 engines/激活告警）。
+    **首轮浏览器探针 18/20**：两项失败并非插件回归——种子会话使用了桌面端启用的 `auto`
+    权限预设，默认 `web` profile 没有它的 integration，Host 在点击恢复会话时报
+    `permission: cannot restore preset "auto" without its active integration`
+    （`api/commands/list` 返回 `gateway/internal: resume failed …`），会话随即从客户端列表移除，
+    于是“监控行 current 标记/跳转”与依赖当前会话的“token-crit 底栏”都读不到当前会话。
+    按真实 `desktop` profile 的官方 bundle 清单，在隔离 profile 上补装
+    `@deepseek-ai/dsh-experimental-auto-review@0.4.0-rc.1`
+    （`dsh plugin --profile widgettest add …`，仅隔离 home）并重启实例后复跑：
+    HTTP 探针 **14/14 PASS**（首页 200，55371 B；六个 `plugins/??@dsh-plugins/*/client.js&rev=…`
+    全 200：298789 / 102677 / 143452 / 88632 / 84992 / 35002 B；
+    `/_dsh/session-monitor/{status,sessions,settings,notifications,widget}` 与
+    `/_dsh/balance/settings` 全 200；匿名 loopback 读 `/status` 仍 200）。
+    浏览器探针 **20/20 PASS**：三个 `[data-widget-id]` 浮窗可见（token-crit 66×26 @1356,744、
+    session-monitor 270×422 @1154,328、balance 401×121 @1023,763）；卡片容器托盘列 **28 个**
+    可停靠组件（官方 25 + 本仓库 3）；6 个 `style[data-plugin]` 与 `<html data-rf-sweep="on">`
+    均在；点击监控行打开种子会话（“升级最新 harness”，聊天流出现）后
+    `data-rf-tool-cat=274` / `data-rf-group-cat=5` / `data-rf-turn-cat=1`，
+    `data-rf-latest` / `data-rf-latest-fold` 归 0；会话监控 19 行全带 cwd 徽标（title 为
+    `D:\project\dsh-widgets-plugin`）；点击监控第 2 行后 `current` 标记由索引 0 移到 1、活动行
+    由“升级最新 harness”切到“升级最新 Harness”；token-crit 底栏 `[data-shell-bottom]`
+    0→**26px**→0（文案“词元10.7M 输入 10.6M · 缓存 9.9M · 输出 99.1K Token 暴击”）；
+    「插件」页「已安装 / 小组件」两 tab、5 个挂件、4 个「配置」入口、卡片容器与彩虹流光配置页
+    均可见；打开会话后的 DOM 里仍有 token-crit 会话面板的 `token-crit-usage` 分栏
+    （累计用量/上下文占用/缓存命中）。浏览器控制台零真实 error / 零 uncaught / 零真实失败请求
+    （仅 1 条 benign `/favicon` 404）。证据与可复跑脚本在 `.agents/upgrade-040-rc1/verify/`
+    （`http-probe.mjs` / `browser-probe.mjs` / `diagnose-040.mjs` / `diagnose-040b.mjs` /
+    `net-040.mjs` + `evidence/`（首轮 18/20）、`evidence-attempt2/`（20/20）、
+    `browser-probe.log` / `browser-probe-attempt2.log`、`server.log`、诊断 JSON；
+    `?token=` 一次性，重启实例后需重新取 token）。验证完毕已停止隔离实例并确认 19411 端口释放。
 
 **仍需人眼确认（真实 Electron 窗口，浏览器探针不能替代）**：窗口 chrome 与浮窗的实际叠放
 （是否被原生窗口按钮遮挡；可在 DevTools 里跑

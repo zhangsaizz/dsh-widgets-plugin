@@ -18,7 +18,7 @@
  *  - A signed-out account (`null`) and a failed read both yield no rows, so the
  *    panel is byte-for-byte unchanged on shells without an account provider or
  *    before sign-in.
- *  - The account Remote is read late-bound (`ctx.get('remote.account')`) on the
+ *  - The account Remote is read late-bound (`ctx.get('remote:account')`) on the
  *    normal refresh; a failure there never affects the provider listing.
  *
  * @module @dsh-plugins/balance/client/account-balance

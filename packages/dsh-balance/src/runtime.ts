@@ -224,7 +224,9 @@ export class BalanceRuntime extends TypertRemoteService {
   private modelDisplayName(provider: string, info: BalanceProviderInfo): string {
     const llm = this.ctx.get('llm')
     if (llm !== undefined && typeof llm.listConfigurableProviders === 'function') {
-      const match = llm.listConfigurableProviders().find((entry) => entry.provider === provider)
+      const match = llm.listConfigurableProviders().find(
+        (entry: { provider: string; displayName?: string }) => entry.provider === provider,
+      )
       if (match !== undefined && typeof match.displayName === 'string' && match.displayName.length > 0) {
         return match.displayName
       }
