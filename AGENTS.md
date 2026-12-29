@@ -1117,8 +1117,8 @@ pack → git diff 干净」。
   `dom-check.mjs`、`show.mjs`；upgrade-guide 从 `app.asar/dsh/node_modules/@deepseek-ai/dsh/docs`
   复制到 `.agents/upgrade-040-rc1/upgrade-guide-040/`）：
   - **0.4.0-rc.1 tarball 的指南目录只到 `v0.4.0-alpha.3`**（即 alpha.3 → 下一版的指南，
-    没有 rc.1 自己的指南）。本仓库范围逐项读过 `v0.3.0-rc.4`（12 条）、`v0.4.0-alpha.1`（10 条）、
-    `v0.4.0-alpha.2`（12 条）、`v0.4.0-alpha.3`（1 条）：只有 `cordis-associate-colon` 需要适配；
+    没有 rc.1 自己的指南）。本仓库范围逐项读过 `v0.3.0-rc.4`（13 条）、`v0.4.0-alpha.1`（12 条）、
+    `v0.4.0-alpha.2`（15 条）、`v0.4.0-alpha.3`（1 条，共 41 条）：只有 `cordis-associate-colon` 需要适配；
     `cordis-event-options`（boolean prepend）未用；`session-directory-readers`
     （`/client/directories` 删除、`ISession.workingDirectory()` 等）本仓库不读（balance 的
     `modelDirectories()` 是可选 `ui-model-selection` 服务，不是会话目录入口）；

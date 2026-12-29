@@ -13,8 +13,9 @@
  *    opacity pulses on a sine wave (pure intensity breathing — no transform,
  *    so the glow stays pinned to the card edge and never exposes an inner
  *    outline), and the breathing rhythm follows
- *    the estimated output-token rate sampled from the streaming `partial`
- *    content — faster generation → faster breathing; thinking / tool gaps
+ *    the estimated output-token rate sampled from the latest running
+ *    `assistant-step` Chat node's streaming text — faster generation → faster
+ *    breathing; thinking / tool gaps
  *    glide back to a slow, calm breath. The breathing frequency is
  *    integrated in a rAF loop while the frequency itself eases exponentially
  *    toward the sampled target, so fast↔slow transitions accelerate/
@@ -277,8 +278,8 @@ export function RainbowFlowGlow({ useSession, useChat }: RainbowFlowProps): Reac
 
       // Mood: cool toward blue/violet while the model is thinking or running
       // a tool (no new output), warm back to the full rainbow while it
-      // streams output. `runningCalls` marks tool execution; a live EMA means
-      // output is flowing. Eased so the cross-fade glides, not snaps.
+      // streams output. `runningToolCallCount` marks tool execution; a live
+      // EMA means output is flowing. Eased so the cross-fade glides, not snaps.
       const toolWorking = toolCallCountRef.current > 0
       const outputting = emaRef.current > 0.05
       moodTargetRef.current = toolWorking || !outputting ? 1 : 0

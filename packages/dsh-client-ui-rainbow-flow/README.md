@@ -42,7 +42,8 @@ beautification of the composer's primary send/stop button with dynamic effects.
   height automatically (an absolutely-positioned layer inside the card, no
   height measurement).
 - **Breathing rhythm follows the token rate**: a 500 ms sampler reads the
-  streaming `partial` content and estimates the output-token rate (~2 chars
+  latest running `assistant-step` node's streaming text from the keyed Chat
+  snapshot and estimates the output-token rate (~2 chars
   per token, EMA-smoothed); the breathing period maps 5 s (slow) ↔ 1 s (fast)
   — a calm, restful breath at rest, a quick eager pulse at peak throughput.
   Fast generation makes the halo breathe faster; thinking / tool gaps glide
